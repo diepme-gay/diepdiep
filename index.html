@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diệp Diệp</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Lora:wght@400;500&family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--blue:#6fa8c9;--deep:#356580;--soft:#e8f4fa;--line:#dcecf5;--ink:#2d4553;--muted:#6f8793}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -57,7 +57,28 @@ h2{font-size:28px;color:var(--deep)}
 .reader h1{text-align:center;font-size:32px;color:var(--deep);margin:6px 0 4px}
 .reader .center{text-align:center}
 .tools{display:flex;justify-content:center;gap:8px;margin:18px 0}
-.text{font-size:var(--size,17px);line-height:1.95}
+.text{font-size:var(--size,17px);line-height:var(--lh,1.95);font-family:var(--rfont,'Be Vietnam Pro',sans-serif)}
+.tools{position:relative;flex-wrap:wrap}
+.rpanel{position:absolute;z-index:6;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 32px));background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:14px 16px 12px;box-shadow:0 12px 30px #2b587026;text-align:left}
+.rpanel[hidden]{display:none}
+.rpanel .r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.rpanel .r>span{font-size:12.5px;color:var(--muted);flex:none;width:62px}
+.rpanel .seg{display:flex;gap:6px;flex:1;justify-content:flex-end}
+.rpanel .opt{flex:1;border:1px solid var(--line);background:transparent;border-radius:30px;padding:5px 6px;font-size:13px;min-width:0}
+.rpanel .opt.on{background:var(--deep);border-color:var(--deep);color:#fff}
+.night .rpanel .opt.on{color:#13232c}
+.rpanel .val{min-width:44px;text-align:center;font-size:13px}
+.rpanel .sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0;flex:none}
+.rpanel .sw.on{border-color:var(--deep);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--deep)}
+.night .rpanel .sw.on{box-shadow:0 0 0 2px #1d333f,0 0 0 4px var(--deep)}
+.rpanel .reset{display:block;margin:2px auto 0;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline}
+body[data-bg="giay"]{--soft:#f3ead6;--line:#e4d7bb;--ink:#4a3f2f;--muted:#8b7d66;--deep:#6b5a3a;--page:#fbf5e9}
+body[data-bg="suong"]{--soft:#dcedf7;--line:#c5dfee;--page:#eaf4fa}
+body[data-bg="hong"]{--soft:#f9e3e9;--line:#efd0d9;--ink:#4c3a40;--muted:#957b84;--deep:#8a4a5c;--page:#fcf0f3}
+body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]){background:var(--page)}
+body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]) header{background:var(--page)}
+body[data-bg]:not([data-bg="trang"]) .rpanel{background:var(--page,#13232c)}
+body[data-bg="dem"] .rpanel{background:#182c37}
 .text p{margin-bottom:1.1em}
 .pager{display:flex;justify-content:space-between;gap:10px;margin-top:34px}
 
@@ -286,6 +307,17 @@ const $=s=>document.querySelector(s), app=$("#app");
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem("dd-"+k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem("dd-"+k,JSON.stringify(v))}catch{}};
 let favs=load("favs",[]), last=load("last",null), size=load("size",17), night=load("night",false);
+const RP_DEF={size:17,font:"sans",lh:1.95,bg:"trang"};
+let rp={...RP_DEF,...load("read",{size:size||17,bg:night?"dem":"trang"})};
+const BGS=[["trang","Trắng","#ffffff"],["giay","Giấy kem","#fbf5e9"],["suong","Xanh sương","#eaf4fa"],["hong","Hồng nhạt","#fcf0f3"],["dem","Đêm","#13232c"]];
+const FONTS={sans:"'Be Vietnam Pro',sans-serif",serif:"Lora,Georgia,serif"};
+function applyRead(reading){
+  const st=document.body.style;
+  st.setProperty("--size",rp.size+"px");st.setProperty("--lh",rp.lh);st.setProperty("--rfont",FONTS[rp.font]||FONTS.sans);
+  const bg=BGS.some(b=>b[0]===rp.bg)?rp.bg:"trang";
+  if(reading){document.body.dataset.bg=bg;document.body.classList.toggle("night",bg==="dem")}
+  else{delete document.body.dataset.bg;document.body.classList.remove("night")}
+}
 let query="";
 const leaf='<svg class="leaf"><use href="#leaf"/></svg>';
 const plain=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase();
@@ -422,7 +454,7 @@ function read(s,i){
   last={id:s.id,i};save("last",last);
   app.innerHTML=`<article class="reader"><a class="back" href="#/truyen/${s.id}">← Mục lục</a>
   <p class="center sub">${s.title} · Chương ${i+1}</p><h1>${c.title}</h1>
-  <div class="tools"><button class="chip" data-size="-1" aria-label="Giảm cỡ chữ">A−</button><button class="chip" data-size="1" aria-label="Tăng cỡ chữ">A+</button><button class="chip" data-night>☾ Sáng / Tối</button></div>
+  <div class="tools"><button class="chip" data-night aria-label="Chuyển sáng tối">☾ Sáng / Tối</button><button class="chip" id="aaBtn" aria-expanded="false" aria-controls="rpanel">Aa · Tùy chỉnh đọc</button><div class="rpanel" id="rpanel" hidden></div></div>
   <div class="text">${c.text.split(/\n\s*\n/).map(p=>`<p>${p}</p>`).join("")}</div>
   <div class="pager">${i>0?`<a class="btn ghost" href="#/doc/${s.id}/${i-1}">← Chương trước</a>`:"<span></span>"}${i<s.chapters.length-1?`<a class="btn" href="#/doc/${s.id}/${i+1}">Chương sau →</a>`:`<a class="btn" href="#/truyen/${s.id}">Về mục lục</a>`}</div></article>`;
   // chuyển bình luận thử kiểu cũ (theo số chương) sang mã chương
@@ -430,13 +462,23 @@ function read(s,i){
   if(older&&!load("cmt-"+newKey,null)){save("cmt-"+newKey,older);if(load("cmt-"+newKey,null))try{localStorage.removeItem("dd-"+oldKey)}catch{}}
   app.querySelector(".reader").append(comments(newKey));
 }
+function drawPanel(){
+  const pn=$("#rpanel");if(!pn)return;
+  const on=(c)=>c?" on":"";
+  pn.innerHTML=`<div class="r"><span>Cỡ chữ</span><div class="seg"><button class="opt" data-sz="-1" aria-label="Giảm cỡ chữ">A−</button><span class="val">${rp.size}px</span><button class="opt" data-sz="1" aria-label="Tăng cỡ chữ">A+</button></div></div>
+  <div class="r"><span>Phông</span><div class="seg"><button class="opt${on(rp.font==="sans")}" data-font="sans">Không chân</button><button class="opt${on(rp.font==="serif")}" data-font="serif">Có chân</button></div></div>
+  <div class="r"><span>Dòng</span><div class="seg"><button class="opt${on(rp.lh===1.7)}" data-lh="1.7">Gọn</button><button class="opt${on(rp.lh===1.95)}" data-lh="1.95">Vừa</button><button class="opt${on(rp.lh===2.25)}" data-lh="2.25">Thoáng</button></div></div>
+  <div class="r"><span>Nền</span><div class="seg">${BGS.map(b=>`<button class="sw${on(rp.bg===b[0])}" data-bg="${b[0]}" style="background:${b[2]}" aria-label="Nền ${b[1]}" aria-pressed="${rp.bg===b[0]}"></button>`).join("")}</div></div>
+  <button class="reset" data-reset>Đặt lại</button>`;
+}
+document.addEventListener("click",e=>{const pn=$("#rpanel");if(!e.target.isConnected)return;if(pn&&!pn.hidden&&!e.target.closest(".tools")){pn.hidden=true;$("#aaBtn")?.setAttribute("aria-expanded","false")}});
 function route(){
-  if(location.hash.startsWith("#/chu-nha")){document.body.classList.remove("night");const [,a,b]=location.hash.slice(2).split("/");adminRoute(a&&decodeURIComponent(a),b&&decodeURIComponent(b));scrollTo({top:0,behavior:"instant"});return}
+  if(location.hash.startsWith("#/chu-nha")){applyRead(false);const [,a,b]=location.hash.slice(2).split("/");adminRoute(a&&decodeURIComponent(a),b&&decodeURIComponent(b));scrollTo({top:0,behavior:"instant"});return}
   const [page,id,n]=location.hash.slice(2).split("/");
   const s=stories.find(x=>x.id===id), reading=page==="doc"&&s&&s.chapters[+n];
   if(reading)read(s,+n); else if(page==="truyen"&&s)detail(s); else if(page==="yeu-thich")shelf(); else home();
   // chế độ tối chỉ áp dụng khi đang đọc
-  document.body.classList.toggle("night",!!(reading&&night));
+  applyRead(!!reading);
   scrollTo({top:0,behavior:"instant"});
 }
 /* ===== LẤY DỮ LIỆU ===== */
@@ -668,8 +710,20 @@ app.onclick=e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.go){query="#"+b.dataset.go;location.hash="#/"}
   if(b.dataset.fav){const id=b.dataset.fav;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];save("favs",favs);b.textContent=favs.includes(id)?"♥ Đã lưu":"♡ Thêm vào tủ";b.setAttribute("aria-pressed",favs.includes(id))}
-  if(b.dataset.size){size=Math.min(24,Math.max(15,size+ +b.dataset.size));save("size",size);document.body.style.setProperty("--size",size+"px")}
-  if(b.hasAttribute("data-night")){night=!night;save("night",night);document.body.classList.toggle("night",night)}
+  if(b.id==="aaBtn"){const pn=$("#rpanel");drawPanel();pn.hidden=!pn.hidden;b.setAttribute("aria-expanded",String(!pn.hidden))}
+  if(b.hasAttribute("data-night")){
+    if(rp.bg==="dem")rp.bg=rp.prev&&rp.prev!=="dem"?rp.prev:"trang";else{rp.prev=rp.bg;rp.bg="dem"}
+    save("read",rp);applyRead(true);if(!$("#rpanel").hidden)drawPanel();
+  }
+  const o=b.closest("#rpanel");
+  if(o){
+    if(b.dataset.sz)rp.size=Math.min(26,Math.max(14,rp.size+ +b.dataset.sz));
+    if(b.dataset.font)rp.font=b.dataset.font;
+    if(b.dataset.lh)rp.lh=+b.dataset.lh;
+    if(b.dataset.bg)rp.bg=b.dataset.bg;
+    if(b.hasAttribute("data-reset"))rp={...RP_DEF};
+    save("read",rp);applyRead(true);drawPanel();
+  }
 };
 /* ===== NHẠC YOUTUBE ===== */
 function youtubeId(link){
@@ -777,7 +831,7 @@ watchOnline();
 $("#top").onclick=()=>scrollTo({top:0});
 onscroll=()=>$("#top").classList.toggle("show",scrollY>500);
 onhashchange=route;
-document.body.style.setProperty("--size",size+"px");
+applyRead(false);
 (async()=>{
   if(unsafeKey(SUPABASE_KEY)){app.innerHTML='<p class="empty">Key đang dán là key bí mật. Hãy gỡ ngay, tạo/thu hồi key trong Supabase và dùng publishable key.</p>';return}
   app.innerHTML='<p class="empty">Đang mở nhà Diệp...</p>';
