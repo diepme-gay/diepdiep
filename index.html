@@ -75,8 +75,8 @@ h2{font-size:28px;color:var(--deep)}
 body[data-bg="giay"]{--soft:#f3ead6;--line:#e4d7bb;--ink:#4a3f2f;--muted:#8b7d66;--deep:#6b5a3a;--page:#fbf5e9}
 body[data-bg="suong"]{--soft:#dcedf7;--line:#c5dfee;--page:#eaf4fa}
 body[data-bg="hong"]{--soft:#f9e3e9;--line:#efd0d9;--ink:#4c3a40;--muted:#957b84;--deep:#8a4a5c;--page:#fcf0f3}
-body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]){background:var(--page)}
-body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]) header{background:var(--page)}
+body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]):not([data-bg="den"]){background:var(--page)}
+body[data-bg]:not([data-bg="trang"]):not([data-bg="dem"]):not([data-bg="den"]) header{background:var(--page)}
 body[data-bg]:not([data-bg="trang"]) .rpanel{background:var(--page,#13232c)}
 body[data-bg="dem"] .rpanel{background:#182c37}
 .text p{margin-bottom:1.1em}
@@ -100,6 +100,12 @@ body.night{--soft:#1d333f;--line:#2b4452;--ink:#dbe8ef;--muted:#99b0bd;--deep:#b
 .notice{max-width:600px;margin:22px auto;border:1px dashed #a9d0e6;border-radius:20px;padding:18px}
 .notice b{display:block;color:var(--deep);font-weight:600;margin-bottom:5px}
 .night .comments{color:var(--ink)}
+body[data-bg="den"]{--soft:#151515;--line:#2c2c2c;--ink:#dedede;--muted:#9b9b9b;--deep:#f0f0f0;--blue:#9fc6dc;background:#000}
+body[data-bg="den"] header{background:#000000f2}
+body[data-bg="den"] .chip,body[data-bg="den"] .search,body[data-bg="den"] .btn.ghost,body[data-bg="den"] .top{background:#000}
+body[data-bg="den"] .btn:not(.ghost),body[data-bg="den"] .rpanel .opt.on{color:#000}
+body[data-bg="den"]:not([data-bg="trang"]) .rpanel{background:#111}
+body[data-bg="den"] .rpanel .sw.on{box-shadow:0 0 0 2px #111,0 0 0 4px var(--deep)}
 .story{position:relative;text-align:center;margin:16px -8px 0;padding:34px 14px 26px;border-radius:34px;background:radial-gradient(circle at 50% 22%,#fff 0,#e6f4fc 45%,#d3ebf8 100%)}
 .round{position:absolute;top:14px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:#ffffffd9;color:#356580;font-size:19px;z-index:1}
 .round.left{left:14px}.round.right{right:14px}
@@ -309,13 +315,13 @@ const save=(k,v)=>{try{localStorage.setItem("dd-"+k,JSON.stringify(v))}catch{}};
 let favs=load("favs",[]), last=load("last",null), size=load("size",17), night=load("night",false);
 const RP_DEF={size:17,font:"sans",lh:1.95,bg:"trang"};
 let rp={...RP_DEF,...load("read",{size:size||17,bg:night?"dem":"trang"})};
-const BGS=[["trang","Trắng","#ffffff"],["giay","Giấy kem","#fbf5e9"],["suong","Xanh sương","#eaf4fa"],["hong","Hồng nhạt","#fcf0f3"],["dem","Đêm","#13232c"]];
+const BGS=[["trang","Trắng","#ffffff"],["giay","Giấy kem","#fbf5e9"],["suong","Xanh sương","#eaf4fa"],["hong","Hồng nhạt","#fcf0f3"],["dem","Đêm","#13232c"],["den","Đen","#000000"]];
 const FONTS={sans:"'Be Vietnam Pro',sans-serif",serif:"Lora,Georgia,serif"};
 function applyRead(reading){
   const st=document.body.style;
   st.setProperty("--size",rp.size+"px");st.setProperty("--lh",rp.lh);st.setProperty("--rfont",FONTS[rp.font]||FONTS.sans);
   const bg=BGS.some(b=>b[0]===rp.bg)?rp.bg:"trang";
-  if(reading){document.body.dataset.bg=bg;document.body.classList.toggle("night",bg==="dem")}
+  if(reading){document.body.dataset.bg=bg;document.body.classList.toggle("night",bg==="dem"||bg==="den")}
   else{delete document.body.dataset.bg;document.body.classList.remove("night")}
 }
 let query="";
@@ -712,7 +718,7 @@ app.onclick=e=>{
   if(b.dataset.fav){const id=b.dataset.fav;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];save("favs",favs);b.textContent=favs.includes(id)?"♥ Đã lưu":"♡ Thêm vào tủ";b.setAttribute("aria-pressed",favs.includes(id))}
   if(b.id==="aaBtn"){const pn=$("#rpanel");drawPanel();pn.hidden=!pn.hidden;b.setAttribute("aria-expanded",String(!pn.hidden))}
   if(b.hasAttribute("data-night")){
-    if(rp.bg==="dem")rp.bg=rp.prev&&rp.prev!=="dem"?rp.prev:"trang";else{rp.prev=rp.bg;rp.bg="dem"}
+    if(rp.bg==="dem"||rp.bg==="den")rp.bg=rp.prev&&rp.prev!=="dem"&&rp.prev!=="den"?rp.prev:"trang";else{rp.prev=rp.bg;rp.bg=rp.dark||"dem"}
     save("read",rp);applyRead(true);if(!$("#rpanel").hidden)drawPanel();
   }
   const o=b.closest("#rpanel");
@@ -720,7 +726,7 @@ app.onclick=e=>{
     if(b.dataset.sz)rp.size=Math.min(26,Math.max(14,rp.size+ +b.dataset.sz));
     if(b.dataset.font)rp.font=b.dataset.font;
     if(b.dataset.lh)rp.lh=+b.dataset.lh;
-    if(b.dataset.bg)rp.bg=b.dataset.bg;
+    if(b.dataset.bg){rp.bg=b.dataset.bg;if(rp.bg==="dem"||rp.bg==="den")rp.dark=rp.bg}
     if(b.hasAttribute("data-reset"))rp={...RP_DEF};
     save("read",rp);applyRead(true);drawPanel();
   }
