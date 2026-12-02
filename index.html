@@ -276,8 +276,8 @@ body.night{--soft:#1d333f;--line:#2b4452;--ink:#dbe8ef;--muted:#99b0bd;--deep:#b
    Để trống = chế độ dùng thử (chỉ lưu trên trình duyệt này).
    Chỉ dán Project URL và publishable key (hoặc anon key).
    TUYỆT ĐỐI không dán secret key hay service_role key. */
-const SUPABASE_URL="";
-const SUPABASE_KEY="";
+const SUPABASE_URL="https://ycejnlshgqlnuynngdha.supabase.co";
+const SUPABASE_KEY="sb_publishable_9tiVzYfOjZhkb26ENySLiw_vCfgDnnU";
 
 let stories=[];
 
@@ -754,7 +754,7 @@ document.body.style.setProperty("--size",size+"px");
   if(unsafeKey(SUPABASE_KEY)){app.innerHTML='<p class="empty">Key đang dán là key bí mật. Hãy gỡ ngay, tạo/thu hồi key trong Supabase và dùng publishable key.</p>';return}
   app.innerHTML='<p class="empty">Đang mở nhà Diệp...</p>';
   try{await pull(false);publish();route()}
-  catch{if(location.hash.startsWith("#/chu-nha"))route();else app.innerHTML='<p class="empty">Chưa tải được truyện. Bạn tải lại trang nhé.</p>'}
+  catch{if(location.hash.startsWith("#/chu-nha"))route();else{stories=[];home();const n=$("#none");n.textContent="Chưa tải được truyện. Bạn tải lại trang nhé.";n.hidden=false}}
 })();
 </script>
 </body>
