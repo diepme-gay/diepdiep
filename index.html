@@ -116,6 +116,7 @@ body.night{--soft:#1d333f;--line:#2b4452;--ink:#dbe8ef;--muted:#99b0bd;--deep:#b
 .cmt{display:flex;gap:11px;align-items:flex-start;white-space:normal}
 .cmt .ava{width:40px;height:40px;font-size:18px;background:#fff}
 .cmt .body{flex:1;min-width:0;white-space:pre-wrap}
+.cdel{display:block;margin-top:6px;border:0;background:none;color:#a14b5a;font:inherit;font-size:12px;padding:0;cursor:pointer}
 .ava-msg{font-size:12px;color:var(--muted);margin-bottom:8px}
 .owner-leaf{display:inline-grid;place-items:center;width:40px;height:40px;margin-top:10px;font-size:15px;color:#a9d0e6}
 .admin{max-width:640px;margin:auto}
@@ -308,29 +309,56 @@ function shrink(file){
   });
 }
 function comments(id){
-  let me=load("me",{who:"",ava:""});
-  const all=load("cmt-"+id,[]);
+  let me=load("me",{who:"",ava:""}), all=[], failed=false, loading=online, sending=false;
   const box=document.createElement("section");box.className="comments";
-  box.innerHTML=`<div class="head"><h2>Bình luận</h2><span class="sub">${all.length} bình luận</span></div>
-  <p class="sub" style="margin-bottom:10px">Bản dùng thử: bình luận chỉ hiện trên trình duyệt của bạn.</p>
+  const topic=encodeURIComponent(id);
+  async function fetchAll(){
+    if(!online){all=load("cmt-"+id,[]);return}
+    try{all=await api(`comments?select=*&topic=eq.${topic}&order=created_at.desc&limit=200`,{asAdmin:!!session});failed=false}
+    catch{failed=true}
+    loading=false;
+  }
+  function draw(){
+    const keepMsg=box.querySelector("textarea")?.value||"", keepWho=box.querySelector("[name=who]")?.value;
+    const note=online?(failed?"Chưa tải được bình luận. Bạn tải lại trang nhé.":(loading?"Đang tải bình luận...":"")):"Bản dùng thử: bình luận chỉ hiện trên trình duyệt của bạn.";
+    box.innerHTML=`<div class="head"><h2>Bình luận</h2><span class="sub">${loading||failed?"":all.length+" bình luận"}</span></div>
+  ${note?`<p class="sub" style="margin-bottom:10px">${note}</p>`:""}
   <form><div class="who"><label class="pick"><span class="preview">${avatar(me.ava)}</span><em>+</em><input type="file" accept="image/*" aria-label="Chọn ảnh avatar"></label><input name="who" placeholder="Tên của bạn" maxlength="40" aria-label="Tên của bạn" value="${esc(me.who)}"></div>
   <p class="ava-msg" role="status">Bấm vào hình tròn để chọn avatar.</p>
   <textarea name="msg" placeholder="Để lại đôi lời cho Diệp nhé..." maxlength="1000" required aria-label="Nội dung bình luận"></textarea>
   <button class="btn">Gửi bình luận</button></form>
-  ${all.map(c=>`<div class="cmt">${avatar(c.ava)}<div class="body"><b>${esc(c.who)}</b>${esc(c.msg)}</div></div>`).join("")}`;
-  box.querySelector("[type=file]").onchange=async e=>{
-    const file=e.target.files[0], note=box.querySelector(".ava-msg");if(!file)return;
-    try{me.ava=await shrink(file);box.querySelector(".preview").innerHTML=avatar(me.ava);note.textContent="Đã chọn avatar ♡"}
-    catch{note.textContent="Không đọc được ảnh này, bạn thử ảnh JPG hoặc PNG nhé."}
-  };
-  box.querySelector("form").onsubmit=e=>{
-    e.preventDefault();
-    const f=new FormData(e.target), msg=f.get("msg").trim();if(!msg)return;
-    const name=f.get("who").trim();
-    save("me",{who:name,ava:me.ava});
-    save("cmt-"+id,[{who:name||"Bạn đọc ẩn danh",msg,ava:me.ava},...all]);
-    box.replaceWith(comments(id));
-  };
+  ${all.map(c=>`<div class="cmt">${avatar(c.ava)}<div class="body"><b>${esc(c.who||"Bạn đọc ẩn danh")}</b>${esc(c.msg)}${online&&session?`<button type="button" class="cdel" data-id="${Number(c.id)}">Xóa</button>`:""}</div></div>`).join("")}`;
+    if(keepMsg)box.querySelector("textarea").value=keepMsg;
+    if(keepWho!==undefined)box.querySelector("[name=who]").value=keepWho;
+    box.querySelector("[type=file]").onchange=async e=>{
+      const file=e.target.files[0], n=box.querySelector(".ava-msg");if(!file)return;
+      try{me.ava=await shrink(file);box.querySelector(".preview").innerHTML=avatar(me.ava);n.textContent="Đã chọn avatar ♡"}
+      catch{n.textContent="Không đọc được ảnh này, bạn thử ảnh JPG hoặc PNG nhé."}
+    };
+    box.querySelectorAll(".cdel").forEach(btn=>btn.onclick=async()=>{
+      if(!confirm("Xóa bình luận này?"))return;
+      try{await api(`comments?id=eq.${Number(btn.dataset.id)}`,{method:"DELETE",asAdmin:true});await fetchAll();draw()}
+      catch(err){alert(err.message||"Chưa xóa được.")}
+    });
+    box.querySelector("form").onsubmit=async e=>{
+      e.preventDefault();
+      if(sending)return;
+      const f=new FormData(e.target), msg=f.get("msg").trim();if(!msg)return;
+      const name=f.get("who").trim().slice(0,40);
+      const row={topic:id,who:name||"Bạn đọc ẩn danh",msg:msg.slice(0,1000),ava:me.ava||""};
+      save("me",{who:name,ava:me.ava});
+      if(!online){all=[row,...all];save("cmt-"+id,all);draw();return}
+      const last=+load("lastcmt",0);
+      if(Date.now()-last<8000){box.querySelector(".ava-msg").textContent="Chậm một chút nhé, đợi vài giây rồi gửi tiếp ♡";return}
+      sending=true;const btn=box.querySelector("form .btn");btn.disabled=true;btn.textContent="Đang gửi...";
+      try{await api("comments",{method:"POST",body:row,asAdmin:!!session,prefer:"return=minimal"})}
+      catch{sending=false;btn.disabled=false;btn.textContent="Gửi bình luận";box.querySelector(".ava-msg").textContent="Chưa gửi được, bạn thử lại nhé.";return}
+      save("lastcmt",Date.now());sending=false;
+      await fetchAll();draw();
+    };
+  }
+  draw();
+  if(online)fetchAll().then(draw);
   return box;
 }
 function list(){
@@ -434,7 +462,7 @@ async function api(path,{method="GET",body,asAdmin=false,retry=true,prefer="retu
     return api(path,{method,body,asAdmin,retry:false,prefer});
   }
   if(!r.ok)throw Error("Máy chủ báo lỗi "+r.status);
-  return r.json();
+  const txt=await r.text();return txt?JSON.parse(txt):[];
 }
 async function every(path,asAdmin){
   let out=[];
