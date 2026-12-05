@@ -59,6 +59,10 @@ h2{font-size:28px;color:var(--deep)}
 .tools{display:flex;justify-content:center;gap:8px;margin:18px 0}
 .text{font-size:var(--size,17px);line-height:var(--lh,1.95);font-family:var(--rfont,'Be Vietnam Pro',sans-serif)}
 .tools{position:relative;flex-wrap:wrap}
+.lockbox{max-width:300px;margin:40px auto;text-align:center;display:grid;gap:10px;padding:22px 18px;border:1px solid var(--line);border-radius:24px;background:#ffffffd0;color:var(--ink)}
+.lockbox input{border:1px solid var(--line);border-radius:30px;padding:11px 16px;text-align:center;font:inherit;font-size:16px;background:#fff;color:inherit}
+.lock-ico{font-size:30px}
+.lock-note{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .rpanel{position:absolute;z-index:6;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 32px));background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:14px 16px 12px;box-shadow:0 12px 30px #2b587026;text-align:left}
 .rpanel[hidden]{display:none}
 .rpanel .r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
@@ -433,7 +437,7 @@ function detail(s){
       <div class="tabs"><button class="on" data-tab="list">Mục lục</button><button data-tab="talk">Bình luận</button></div>
       <div id="tab-list">
         <div class="list-head"><span>Tổng ${s.chapters.length} chương</span><button id="order">⇅ Cũ nhất trước</button></div>
-        <div id="chapList">${s.chapters.map((c,i)=>`<a class="chap" href="#/doc/${s.id}/${i}"><span>Chương ${i+1}: ${c.title}</span><span>›</span></a>`).join("")}</div>
+        <div id="chapList">${s.chapters.map((c,i)=>`<a class="chap" href="#/doc/${s.id}/${i}"><span>Chương ${i+1}: ${c.title}</span><span>${isLocked(s,c)?"🔒 ":""}›</span></a>`).join("")}</div>
       </div>
       <div id="tab-talk" hidden></div>
     </section>
@@ -446,18 +450,66 @@ function detail(s){
     $("#tab-list").hidden=t.dataset.tab!=="list";$("#tab-talk").hidden=t.dataset.tab!=="talk";
   });
 }
+const textCache={};
+let passBook={};try{passBook=JSON.parse(sessionStorage.getItem("dd-passes"))||{}}catch{}
+const rememberPass=(k,v)=>{passBook[k]=v;try{sessionStorage.setItem("dd-passes",JSON.stringify(passBook))}catch{}};
+const isLocked=(s,c)=>!!(s.locked||c.locked);
+// trả về chữ của chương, hoặc null nếu chưa đúng mật khẩu
+async function getText(s,c,pass){
+  if(!online||c.text!=null){
+    if(c.text==null)return "";
+    if(!isLocked(s,c))return c.text;
+    if(!online){
+      const ok=async(h,k)=>!h||(pass!=null&&await sha(k+":"+pass)===h);
+      return (await ok(c.lh,"chapter:"+c.id))&&(await ok(s.lh,"story:"+s.id))?c.text:null;
+    }
+    return c.text; // chủ nhà đang đăng nhập đọc thẳng
+  }
+  const r=await fetch(base+"/rest/v1/rpc/read_chapter",{method:"POST",headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_id:c.id,p_pass:pass||""})});
+  if(!r.ok)throw Error("net");
+  const t=await r.json();
+  return t==null?null:esc(String(t));
+}
+let readSeq=0;
+async function openChapter(s,i){
+  const c=s.chapters[i], seq=++readSeq, box=app.querySelector(".text"), alive=()=>seq===readSeq&&box.isConnected;
+  const show=t=>{if(!alive())return;box.innerHTML=t.split(/\n\s*\n/).map(p=>`<p>${p}</p>`).join("");textCache[c.id]=t};
+  const locked=isLocked(s,c);
+  if(!locked&&c.text!=null)return show(c.text);
+  box.innerHTML='<p class="sub center">Đang mở chương...</p>';
+  try{
+    if(!locked){const t=await getText(s,c,"");if(!alive())return;if(t!=null)return show(t);throw Error("empty")}
+    const tries=[...new Set([passBook["c:"+c.id],passBook["s:"+s.id]].filter(v=>v!=null))];
+    for(const pw of tries){const t=await getText(s,c,pw);if(!alive())return;if(t!=null)return show(t)}
+  }catch{if(alive())box.innerHTML='<p class="sub center">Chưa tải được chương này. Bạn tải lại trang nhé.</p>';return}
+  if(!alive())return;
+  box.innerHTML=`<form class="lockbox"><p class="lock-ico">🔒</p><p><b>${s.locked&&!c.locked?"Truyện":"Chương"} này có mật khẩu</b></p>${c.note||s.note?`<p class="sub">${c.note||s.note}</p>`:""}
+    <input name="pw" type="password" maxlength="100" autocomplete="off" placeholder="Nhập mật khẩu" aria-label="Mật khẩu"><button class="btn">Mở khóa</button><p class="msg" role="status"></p></form>`;
+  const form=box.querySelector("form"), note=form.querySelector(".msg"), btn=form.querySelector("button");
+  form.onsubmit=async e=>{
+    e.preventDefault();const pw=form.pw.value;if(!pw)return;
+    btn.disabled=true;note.textContent="Đang kiểm tra...";
+    try{
+      const t=await getText(s,c,pw);
+      if(t==null){note.textContent="Chưa đúng mật khẩu, bạn thử lại nhé.";btn.disabled=false;return}
+      if(s.locked)rememberPass("s:"+s.id,pw);if(c.locked)rememberPass("c:"+c.id,pw);
+      show(t);
+    }catch{note.textContent="Chưa kiểm tra được, bạn thử lại nhé.";btn.disabled=false}
+  };
+}
 function read(s,i){
   const c=s.chapters[i];
   last={id:s.id,i};save("last",last);
   app.innerHTML=`<article class="reader"><a class="back" href="#/truyen/${s.id}">← Mục lục</a>
   <p class="center sub">${s.title} · Chương ${i+1}</p><h1>${c.title}</h1>
   <div class="tools"><button class="chip" data-night aria-label="Chuyển sáng tối">☾ Sáng / Tối</button><button class="chip" id="aaBtn" aria-expanded="false" aria-controls="rpanel">Aa · Tùy chỉnh đọc</button><div class="rpanel" id="rpanel" hidden></div></div>
-  <div class="text">${c.text.split(/\n\s*\n/).map(p=>`<p>${p}</p>`).join("")}</div>
+  <div class="text"></div>
   <div class="pager">${i>0?`<a class="btn ghost" href="#/doc/${s.id}/${i-1}">← Chương trước</a>`:"<span></span>"}${i<s.chapters.length-1?`<a class="btn" href="#/doc/${s.id}/${i+1}">Chương sau →</a>`:`<a class="btn" href="#/truyen/${s.id}">Về mục lục</a>`}</div></article>`;
   // chuyển bình luận thử kiểu cũ (theo số chương) sang mã chương
   const oldKey="cmt-"+s.id+"-"+i, newKey="chuong-"+c.id, older=load(oldKey,null);
   if(older&&!load("cmt-"+newKey,null)){save("cmt-"+newKey,older);if(load("cmt-"+newKey,null))try{localStorage.removeItem("dd-"+oldKey)}catch{}}
   app.querySelector(".reader").append(comments(newKey));
+  openChapter(s,i);
 }
 function drawPanel(){
   const pn=$("#rpanel");if(!pn)return;
@@ -511,9 +563,16 @@ let raw=[]; // dữ liệu gốc: truyện kèm các chương
 // bỏ truyện mẫu cũ còn lưu trong trình duyệt; mẫu nào bạn đã sửa thì giữ lại
 const OLD={"gio-qua-hien":"Gió Qua Hiên Cũ","mua-thang-tu":"Mưa Tháng Tư","tiem-sach-ven-bien":"Tiệm Sách Ven Biển","trang-giay-xanh":"Trang Giấy Xanh"};
 const isOld=s=>OLD[s.id]===s.title&&s.chapters.every(c=>String(c.content).startsWith("Đây là nội dung mẫu."));
+const PUBLIC_COLS="id,story_id,position,title,published,locked";
+// thử lấy đủ cột (có ghi chú khóa); chưa chạy SQL mới thì lùi dần về cách cũ để blog không bị hỏng
+async function publicChapters(){
+  for(const cols of [PUBLIC_COLS+",lock_note",PUBLIC_COLS,"*"]){
+    try{return await every(`chapters?select=${cols}&order=position,id`,false)}catch(e){if(cols==="*")throw e}
+  }
+}
 async function pull(asAdmin){
   if(!online){raw=load("demo",[]).filter(s=>!isOld(s));return}
-  const [st,ch]=await Promise.all([every("stories?select=*&order=created_at.desc,id",asAdmin),every("chapters?select=*&order=position,id",asAdmin)]);
+  const [st,ch]=await Promise.all([every("stories?select=*&order=created_at.desc,id",asAdmin),asAdmin?every("chapters?select=*&order=position,id",true):publicChapters()]);
   raw=st.map(s=>({...s,chapters:ch.filter(c=>c.story_id===s.id)}));
 }
 // làm sạch chữ trước khi đưa lên trang
@@ -523,8 +582,8 @@ const COLORS=["#d6ecf7,#b4d8ec","#eef7fb,#cbe5f2","#cde9ee,#e9f6f8","#e4effc,#c5
 function publish(){
   stories=raw.map((s,n)=>{
     const tags=(s.tags||[]).map(clean);
-    return {id:s.id,title:clean(s.title),author:clean(s.author)||"Đang cập nhật",tags,tag:tags[0]||"Khác",intro:esc(s.intro||""),quote:esc(s.quote||""),status:clean(s.status),img:goodCover(s.cover),color:COLORS[n%4],
-      chapters:s.chapters.filter(c=>c.published).sort((a,b)=>a.position-b.position).map(c=>({id:c.id,title:clean(c.title),text:esc(c.content)}))};
+    return {id:s.id,locked:!!s.locked,lh:s.lockhash||"",note:esc(String(s.lock_note||"")),title:clean(s.title),author:clean(s.author)||"Đang cập nhật",tags,tag:tags[0]||"Khác",intro:esc(s.intro||""),quote:esc(s.quote||""),status:clean(s.status),img:goodCover(s.cover),color:COLORS[n%4],
+      chapters:s.chapters.filter(c=>c.published).sort((a,b)=>a.position-b.position).map(c=>({id:c.id,title:clean(c.title),locked:!!c.locked,lh:c.lockhash||"",note:esc(String(c.lock_note||"")),text:c.content==null?null:esc(c.content)}))};
   }).filter(s=>s.chapters.length);
 }
 
@@ -546,6 +605,32 @@ async function write(table,row,isNew){
   }
   publish();
 }
+async function setLock(kind,id,pass){
+  if(online){
+    const r=await fetch(base+"/rest/v1/rpc/set_lock",{method:"POST",headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json",Authorization:"Bearer "+(session&&session.access)},body:JSON.stringify({p_kind:kind,p_id:id,p_pass:pass})});
+    if(!r.ok){
+      const t=await r.text();
+      if(t.includes("pass_ngan"))throw Error("Mật khẩu cần ít nhất 4 ký tự.");
+      if(t.includes("khong_co_quyen"))throw Error("Chưa có quyền chủ nhà. Bạn đăng nhập lại nhé.");
+      if(r.status===404||t.includes("set_lock"))throw Error("Chưa cài tính năng khóa bên Supabase. Bạn chạy file khoa-pass.sql trước nhé.");
+      throw Error("Chưa đặt được mật khẩu, bạn thử lại nhé.");
+    }
+    await pull(true);
+  }else{
+    if(pass&&pass.length<4)throw Error("Mật khẩu cần ít nhất 4 ký tự.");
+    const h=pass?await sha(kind+":"+id+":"+pass):"";
+    const next=structuredClone(raw);
+    if(kind==="story"){const t=next.find(x=>x.id===id);t.lockhash=h;t.locked=!!h}
+    else for(const x of next){const t=x.chapters.find(y=>y.id===id);if(t){t.lockhash=h;t.locked=!!h}}
+    keep(next);
+  }
+  publish();
+}
+const lockField=(on,label,note)=>`<label>🔒 Mật khẩu ${label} <small class="sub">(không bắt buộc, tối thiểu 4 ký tự)</small>
+    <input name="lockpass" type="text" maxlength="100" autocomplete="off" placeholder="${on?"Đang khóa. Để trống = giữ nguyên":"Để trống = không khóa"}"></label>
+    ${on?`<button type="button" class="btn ghost" id="unlock">Gỡ mật khẩu ${label}</button>`:""}
+  <label>Ghi chú cho người đọc <small class="sub">(hiện dưới ô nhập pass; để trống thì không hiện gì)</small>
+    <input name="locknote" maxlength="200" placeholder="Ví dụ: Pass ở cuối chương 3" value="${esc(note||"")}"></label>`;
 async function erase(table,id){
   if(online){
     const done=await api(`${table}?id=eq.${encodeURIComponent(id)}`,{method:"DELETE",asAdmin:true});
@@ -660,10 +745,11 @@ function storyForm(s){
   <label>Tình trạng<select name="status">${["Đang edit","Hoàn thành"].map(o=>`<option ${s&&s.status===o?"selected":""}>${o}</option>`).join("")}</select></label>
   <label>Câu trích nổi bật (không bắt buộc)<input name="quote" maxlength="200" value="${v("quote")}"></label>
   <label>Giới thiệu<textarea name="intro" rows="5">${v("intro")}</textarea></label>
+  ${lockField(s&&s.locked,"truyện",s&&s.lock_note)}
   <label>Ảnh bìa<input id="coverFile" type="file" accept="image/*"></label><img class="thumb" id="thumb" alt="Ảnh bìa" ${pic?`src="${pic}"`:"hidden"}><p class="msg" id="coverMsg" role="status"></p>
   <button class="btn" id="saveStory">Lưu truyện</button></form>
   ${s?`<div class="head"><h2>Chương</h2><a class="btn" href="#/chu-nha/${encodeURIComponent(s.id)}/moi">+ Chương mới</a></div>
-  ${[...s.chapters].sort((a,b)=>a.position-b.position).map(c=>`<a class="chap" href="#/chu-nha/${encodeURIComponent(s.id)}/${encodeURIComponent(c.id)}"><span>${c.position}. ${esc(c.title)}</span><span class="sub">${c.published?"Đã đăng":"Nháp"} ›</span></a>`).join("")}
+  ${[...s.chapters].sort((a,b)=>a.position-b.position).map(c=>`<a class="chap" href="#/chu-nha/${encodeURIComponent(s.id)}/${encodeURIComponent(c.id)}"><span>${c.position}. ${c.locked?"🔒 ":""}${esc(c.title)}</span><span class="sub">${c.published?"Đã đăng":"Nháp"} ›</span></a>`).join("")}
   <p class="sub">Truyện hiện ở trang chủ khi có ít nhất 1 chương đã đăng.</p><button class="danger" id="del">Xóa truyện này</button>`:""}`);
   $("#coverFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;
     const note=$("#coverMsg"), button=$("#saveStory");button.disabled=true;note.textContent="Đang xử lý ảnh...";
@@ -674,10 +760,13 @@ function storyForm(s){
     run(e.submitter,async()=>{
       if(!t("title"))throw Error("Bạn chưa nhập tên truyện.");
       const row={id:s?s.id:uid(),title:t("title"),author:t("author"),tags:[...new Set(t("tags").split(",").map(x=>x.trim()).filter(Boolean))],status:f.get("status"),intro:t("intro"),quote:t("quote"),cover:pic};
+      const ln=(f.get("locknote")||"").trim();if(ln!==((s&&s.lock_note)||""))row.lock_note=ln;
       await write("stories",row,!s);
+      const lp=(f.get("lockpass")||"").trim();if(lp)await setLock("story",row.id,lp);
       const to="#/chu-nha/"+encodeURIComponent(row.id);
       if(location.hash===to){storyForm(raw.find(x=>x.id===row.id));say2("Đã lưu truyện ♡")}else location.hash=to;
     })};
+  if(s&&$("#unlock"))$("#unlock").onclick=e=>run(e.target,async()=>{await setLock("story",s.id,"");storyForm(raw.find(x=>x.id===s.id));say2("Đã gỡ mật khẩu truyện ♡")});
   if(s)$("#del").onclick=e=>{if(confirm("Xóa truyện và toàn bộ chương? Không khôi phục được."))run(e.target,async()=>{await erase("stories",s.id);location.hash="#/chu-nha"})};
 }
 function chapterForm(s,c){
@@ -688,6 +777,7 @@ function chapterForm(s,c){
   <form class="form"><label>Số thứ tự<input name="position" type="number" min="1" required value="${+now.position}"></label>
   <label>Tên chương<input name="title" required maxlength="200" value="${esc(now.title)}"></label>
   <label>Nội dung (mỗi đoạn cách nhau một dòng trống)<textarea name="content" rows="18" required>${esc(now.content)}</textarea></label>
+  ${lockField(c&&c.locked,"chương",c&&c.lock_note)}
   <div class="story-btns"><button class="btn ghost" value="draft">${c&&c.published?"Chuyển về nháp":"Lưu nháp"}</button><button class="btn" value="pub">${c&&c.published?"Cập nhật":"Đăng chương"}</button></div></form>
   ${c?'<button class="danger" id="del">Xóa chương này</button>':""}`);
   if(typed)say2("Đã khôi phục phần bạn đang gõ dở.");
@@ -697,9 +787,13 @@ function chapterForm(s,c){
   form.onsubmit=e=>{e.preventDefault();const f=new FormData(form), live=e.submitter.value==="pub";
     run(e.submitter,async()=>{
       if(!f.get("title").trim()||!f.get("content").trim())throw Error("Tên và nội dung chương không được để trống.");
-      await write("chapters",{id:c?c.id:newId,story_id:s.id,position:+f.get("position"),title:f.get("title").trim(),content:f.get("content").trim(),published:live},!c);
+      const row={id:c?c.id:newId,story_id:s.id,position:+f.get("position"),title:f.get("title").trim(),content:f.get("content").trim(),published:live};
+      const ln=(f.get("locknote")||"").trim();if(ln!==((c&&c.lock_note)||""))row.lock_note=ln;
+      await write("chapters",row,!c);
+      const lp=(f.get("lockpass")||"").trim();if(lp)await setLock("chapter",c?c.id:newId,lp);
       forget();location.hash=home;
     })};
+  if(c&&$("#unlock"))$("#unlock").onclick=e=>run(e.target,async()=>{await setLock("chapter",c.id,"");const s2=raw.find(x=>x.id===s.id);chapterForm(s2,s2.chapters.find(x=>x.id===c.id));say2("Đã gỡ mật khẩu chương ♡")});
   if(c)$("#del").onclick=e=>{if(confirm("Xóa chương này? Không khôi phục được."))run(e.target,async()=>{await erase("chapters",c.id);forget();location.hash=home})};
 }
 
