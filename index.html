@@ -648,7 +648,7 @@ function ownerHome(){
     return;
   }
   const S=sortedStories();
-  O.innerHTML=`<h3>Của riêng Diệp ✦</h3><p class="sm">${sb?'Đang nối Supabase, mọi người đều thấy truyện bạn đăng.':(SUPABASE_URL?'Chưa nối được Supabase (có thể do mạng hoặc đang mở file trong app xem trước). Hãy mở web thật trên trình duyệt rồi thử lại.':'Chế độ dùng thử: truyện chỉ lưu trên trình duyệt này. Điền SUPABASE_URL và SUPABASE_KEY trong file để đăng cho mọi người thấy.')}</p>
+  O.innerHTML=`<h3>Của riêng Diệp ✦</h3><p class="sm">${sb?'Mọi người đều thấy truyện bạn đăng.':(SUPABASE_URL?'Chưa kết nối được (có thể do mạng hoặc đang mở file trong app xem trước). Hãy mở web thật trên trình duyệt rồi thử lại.':'Chế độ dùng thử: truyện chỉ lưu trên trình duyệt này. Điền SUPABASE_URL và SUPABASE_KEY trong file để đăng cho mọi người thấy.')}</p>
   ${S.map(s=>`<div class="item"><b>${esc(s.title)}</b><button class="btn ghost sm2" data-open="${esc(s.id)}">Mở</button></div>`).join('')||'<p class="sm">Chưa có truyện nào.</p>'}
   <button class="btn" id="oNew">+ Truyện mới</button><button class="btn ghost" id="oNoms">Phiếu đề cử</button>
   <label>Ảnh đại diện (gif cũng được)</label><input type="file" id="oAva" accept="image/*"><div class="msg"></div>
