@@ -172,8 +172,8 @@ section{scroll-margin-top:18px}
 .counts span{padding:11px 20px;border-radius:999px;background:rgba(255,255,255,.55);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.8);font-size:12px;letter-spacing:.1em;color:#55536a;box-shadow:0 10px 24px -16px rgba(60,60,90,.5)}
 .counts b{font-family:var(--serif);font-size:18px;font-weight:600;color:#3f3d52;margin-left:6px;letter-spacing:0}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9fd5b4;margin-right:8px;box-shadow:0 0 0 4px rgba(159,213,180,.3);animation:tw 2.4s infinite}
-.leafbtn2{display:block;margin:34px auto 0;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4);display:grid;place-items:center;opacity:.55;transition:.3s}
-.leafbtn2:hover{opacity:1}
+.leafbtn2{display:block;margin:34px auto 0;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4);display:grid;place-items:center;opacity:.14;transition:.3s}
+.leafbtn2:hover,.leafbtn2:focus{opacity:.8}
 .fnote{font-size:10px;letter-spacing:.1em;color:#8b8a9a;margin-top:12px;min-height:12px}
 
 /* reader */
@@ -642,7 +642,7 @@ const msg=t=>{const m=$('.msg',O);if(m)m.textContent=t||''};
 function ownerHome(){
   if(!sb&&!UNLOCK)return passGate();
   if(sb&&!session){
-    O.innerHTML=`<h3>Của riêng Diệp ✦</h3><p class="sm">Đăng nhập bằng tài khoản Supabase của bạn.</p>
+    O.innerHTML=`<h3>Của riêng Diệp ✦</h3>
     <label>Email</label><input id="oe" type="email" autocomplete="username"><label>Mật khẩu</label><input id="op" type="password" autocomplete="current-password">
     <div class="msg"></div><button class="btn" id="oLogin">Đăng nhập</button><button class="btn ghost" data-x>Đóng</button>`;
     return;
@@ -903,15 +903,21 @@ async function nomPanel(){
 
 /* ===== khởi động ===== */
 (async function boot(){
+  paintAvatar(); buildBook(); visitors(); tkInit();   // hiện trang ngay, không chờ mạng
   if(SUPABASE_URL&&SUPABASE_KEY){
+    const timeout=(ms)=>new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms));
+    const srcs=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
+    for(const s of srcs){
+      try{await Promise.race([loadScript(s),timeout(7000)]);if(window.supabase)break}catch{}
+    }
     try{
-      await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      if(!window.supabase)throw 0;
       sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
       session=(await sb.auth.getSession()).data.session;
+      await load();
+      paintAvatar(); buildBook(); visitors(); tkNext();
     }catch{sb=null}
   }
-  try{await load()}catch{}
-  paintAvatar(); buildBook(); visitors(); tkInit();
 })();
 </script>
 </body>
