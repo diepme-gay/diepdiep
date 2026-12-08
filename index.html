@@ -13,6 +13,7 @@
 html{scroll-behavior:smooth}
 body{font-family:'Montserrat',system-ui,sans-serif;color:var(--ink);background:#d6d7de;min-height:100vh;overflow-x:hidden}
 body.lock{overflow:hidden}
+body.lock::before{content:"";position:fixed;left:0;right:0;top:-300px;bottom:-400px;background:#d9dae1;z-index:80}
 button{font-family:inherit;cursor:pointer;color:inherit}
 .bg{position:fixed;inset:0;z-index:-1;background:linear-gradient(165deg,#efeff2 0%,#d3d4dc 48%,#e6e6ec 100%);overflow:hidden}
 .bg svg{position:absolute;inset:0;width:100%;height:100%}
@@ -313,9 +314,29 @@ section{scroll-margin-top:18px}
 .reader[data-bg=site] .rnav{padding-top:22px}
 .reader[data-bg=site] .rnav button{background:rgba(255,255,255,.6);border-color:rgba(255,255,255,.9)}
 
+/* bình luận đoạn */
+.rart p{position:relative;transition:background .6s}
+.rart p.hl{background:rgba(229,163,186,.28);border-radius:8px}
+.pcb{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:7px;padding:3px 6px;border:0;border-radius:999px;background:rgba(150,148,170,.14);color:inherit;opacity:.4;font:600 11px 'Montserrat',sans-serif;line-height:1}
+.pcb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.pcb b{font-weight:600}.pcb b:empty{display:none}
+.pcb.has{opacity:1;background:#f6d9e4;color:#a24663}
+.pcs{position:absolute;inset:0;z-index:30;background:rgba(60,60,80,.35);display:flex;align-items:flex-end;justify-content:center}
+.pcs[hidden]{display:none}
+.pcbox{width:100%;max-width:560px;max-height:82%;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(160deg,#fbfbfd,#e9e9f0);color:#3d3b4a;border-radius:28px 28px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -20px 50px -20px rgba(40,40,70,.5)}
+.pch{display:flex;justify-content:space-between;align-items:center;font-family:var(--serif);font-size:24px;color:#45445a;margin-bottom:10px}
+.pch button{border:0;background:rgba(120,120,140,.14);width:34px;height:34px;border-radius:50%;font-size:14px}
+.pcq{font-family:Georgia,serif;font-size:14px;line-height:1.6;color:#6d6b7e;padding:10px 14px;border-left:3px solid #e5a3ba;background:rgba(255,255,255,.6);border-radius:0 12px 12px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px}
+.pcf{margin-top:12px;padding:14px;border-radius:22px;background:rgba(255,255,255,.65)}
+.pcf input,.pcf textarea{width:100%;padding:11px 14px;border:1px solid #dcdce6;border-radius:16px;font:inherit;font-size:16px;background:#fff;color:#34323f;margin-bottom:10px}
+.pcf textarea{min-height:76px;resize:vertical}
+.pcf .cmact button{border:0;background:#45445a;color:#fff;padding:11px 24px;border-radius:999px;font-size:13px}
+.pcbox .cmt button[data-pcdel]{margin-left:auto;border:0;background:#f1dde2;color:#a24663;border-radius:999px;padding:4px 12px;font-size:11px}
+.bub.plain .tx{display:block}
+.bub .gop{display:block;margin:8px 0 0 auto;border:0;background:none;color:#a07a91;font-size:12px;padding:2px 0}
 /* trang truyện */
 .dt,.reader[data-bg=site]{--rink:#3d3b4a}
-.dt{position:fixed;inset:0;z-index:90;overflow:auto;display:none;-webkit-overflow-scrolling:touch;color:#3d3b4a;background:radial-gradient(60vmax 60vmax at 10% 0,rgba(255,255,255,.75),transparent 62%),radial-gradient(55vmax 55vmax at 100% 100%,rgba(238,214,224,.55),transparent 62%),linear-gradient(165deg,#efeff2 0%,#d3d4dc 48%,#e6e6ec 100%)}
+.dt{position:fixed;left:0;right:0;top:0;bottom:-300px;padding-bottom:300px;z-index:90;overflow:auto;display:none;-webkit-overflow-scrolling:touch;color:#3d3b4a;background:radial-gradient(60vmax 60vmax at 10% 0,rgba(255,255,255,.75),transparent 62%),radial-gradient(55vmax 55vmax at 100% 100%,rgba(238,214,224,.55),transparent 62%),linear-gradient(165deg,#efeff2 0%,#d3d4dc 48%,#e6e6ec 100%)}
 .dt.show{display:block}
 .dtbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(240,240,246,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.7)}
 .dtbar button{border:0;background:rgba(120,120,140,.12);padding:9px 16px;border-radius:999px;font-size:12px}
@@ -509,6 +530,7 @@ section{scroll-margin-top:18px}
  <div class="rlist" id="rList"></div>
  <div class="rscroll" id="rScroll"><article class="rart" id="rArt"></article>
  <div class="rnav"><button id="cPrev">← Chương trước</button><button id="cNext">Chương sau →</button></div></div>
+ <div class="pcs" id="pcSheet" hidden></div>
 </div>
 
 <!-- owner -->
@@ -735,9 +757,46 @@ async function showChapter(cid){
   let txt=''; try{txt=await getContent(cid)}catch{}
   if(R.cid!==cid)return;
   const ps=String(txt).split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  $('#rArt').innerHTML=`<h2><small>Chương ${i+1}</small>${esc(c.title)}</h2>`+(ps.length?ps.map(p=>`<p>${esc(p)}</p>`).join(''):'<p style="text-align:center;opacity:.6">Chương này chưa có nội dung.</p>');
-  $('#rScroll').scrollTop=0; $('#rList').classList.remove('show');
+  $('#rArt').innerHTML=`<h2><small>Chương ${i+1}</small>${esc(c.title)}</h2>`+(ps.length?ps.map((p,k)=>`<p data-i="${k}">${esc(p)}<button class="pcb" data-pc="${k}" aria-label="Bình luận đoạn này"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><b></b></button></p>`).join(''):'<p style="text-align:center;opacity:.6">Chương này chưa có nội dung.</p>');
+  $('#rScroll').scrollTop=0; $('#rList').classList.remove('show'); pcClose();
+  pcCounts(R.sid,cid).then(m=>{if(R.cid!==cid)return;$$('#rArt .pcb').forEach(b=>{const n=m[b.dataset.pc]||0;b.classList.toggle('has',n>0);b.querySelector('b').textContent=n||''})});
+  if(R.jump!=null){const t=$(`#rArt p[data-i="${R.jump}"]`);R.jump=null;if(t){t.classList.add('hl');setTimeout(()=>{t.scrollIntoView({block:'center'})},60);setTimeout(()=>t.classList.remove('hl'),2600)}}
 }
+const PC={cid:null,i:null,av:'p:f1'};
+function pcClose(){const e=$('#pcSheet');if(e)e.hidden=true}
+async function pcOpen(i){
+  const e=$('#pcSheet'),me=jget('dd2-me',{});PC.cid=R.cid;PC.i=i;PC.av=me.avatar||'p:f1';
+  const para=$(`#rArt p[data-i="${i}"]`),q=para?para.firstChild.textContent:'';
+  e.innerHTML=`<div class="pcbox"><div class="pch"><span>Đoạn ${i+1}</span><button data-pcx aria-label="Đóng">✕</button></div><div class="pcq">${esc(q)}</div><div id="pcList"><p class="emp">…</p></div>
+   <div class="pcf"><div class="avrow" id="pcAv">${Object.keys(AVMAP).map(k=>`<button type="button" class="avb${PC.av==='p:'+k?' on':''}" data-pav="p:${k}" aria-label="Avatar">${avHtml('p:'+k)}</button>`).join('')}</div>
+   <input id="pcName" maxlength="30" placeholder="tên của bạn" value="${esc(me.name||'')}" autocomplete="off">
+   <textarea id="pcBody" maxlength="600" placeholder="bạn nghĩ gì về đoạn này…"></textarea>
+   <div class="cmact"><span class="cmmsg" id="pcMsg"></span><button id="pcSend">Gửi</button></div></div></div>`;
+  e.hidden=false;pcRefresh();
+}
+async function pcRefresh(){
+  let list=[];try{list=await pcLoad(R.sid,PC.cid,PC.i)}catch{}
+  const el=$('#pcList');if(!el)return;
+  el.innerHTML=list.length?list.map(c=>`<div class="cmt"><div>${avHtml(c.avatar)}</div><div class="cb"><div class="nm"><b>${esc(c.name||'Ẩn danh')}</b>${canDel()?`<button data-pcdel="${esc(c.id)}">Xóa</button>`:''}</div><div class="when">${esc(timeAgo(c.created_at))}</div><div class="bub plain"><div class="tx open">${esc(c.body)}</div></div></div></div>`).join(''):'<p class="emp">Chưa có ai bình luận đoạn này ✦</p>';
+  const b=$(`#rArt .pcb[data-pc="${PC.i}"]`);if(b){b.classList.toggle('has',list.length>0);b.querySelector('b').textContent=list.length||''}
+}
+$('#reader').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pc!==undefined)return pcOpen(+b.dataset.pc);
+  if(b.dataset.pcx!==undefined)return pcClose();
+  if(b.dataset.pav){PC.av=b.dataset.pav;$$('#pcAv .avb').forEach(x=>x.classList.toggle('on',x===b));return}
+  if(b.dataset.pcdel){await cmDel(b.dataset.pcdel);return pcRefresh()}
+  if(b.id==='pcSend'){
+    const name=$('#pcName').value.trim()||'Ẩn danh',body=$('#pcBody').value.trim(),m=$('#pcMsg');
+    if(!body){m.textContent='Viết gì đó đã nha ♡';return}
+    if(Date.now()-(+localStorage.getItem('dd2-lastcm')||0)<10000){m.textContent='Chậm một chút nha, đợi vài giây rồi gửi tiếp';return}
+    b.disabled=true;m.textContent='';
+    try{await cmPost(R.sid,name,PC.av,body,PC.cid,PC.i);localStorage.setItem('dd2-lastcm',Date.now());try{localStorage.setItem('dd2-me',JSON.stringify({name,avatar:PC.av}))}catch{}
+      $('#pcBody').value='';await pcRefresh()}
+    catch{m.textContent='Chưa gửi được, bạn thử lại nhé (Diệp cần chạy lại SQL)'}
+    b.disabled=false;
+  }
+});
 function closeReader(){$('#reader').classList.remove('show');if(!$('#detail').classList.contains('show'))document.body.classList.remove('lock');$('#rPanel').classList.remove('show');$('#rList').classList.remove('show')}
 
 /* ===== góc chủ nhà ===== */
@@ -1032,21 +1091,41 @@ async function cmLoad(sid){
   if(sb){const r=await sb.from('dd2_comments').select('*').eq('story_id',sid).order('created_at',{ascending:false}).limit(100);return r.data||[]}
   return jget('dd2-cm',[]).filter(c=>c.story_id===sid).reverse();
 }
-async function cmPost(sid,name,av,body,chn){
-  if(sb){let r=await sb.rpc('dd2_comment',{p_story:sid,p_name:name,p_avatar:av,p_body:body,p_chapter:chn||null});
-    if(r.error&&/p_chapter|function/i.test(r.error.message||''))r=await sb.rpc('dd2_comment',{p_story:sid,p_name:name,p_avatar:av,p_body:body});
+async function cmPost(sid,name,av,body,chid,para){
+  const isP=para!=null;
+  if(sb){
+    let r=await sb.rpc('dd2_comment',{p_story:sid,p_name:name,p_avatar:av,p_body:body,p_chapter_id:chid||null,p_para:isP?para:null});
+    if(r.error&&!isP&&/p_chapter_id|p_para|function/i.test(r.error.message||''))r=await sb.rpc('dd2_comment',{p_story:sid,p_name:name,p_avatar:av,p_body:body});
     if(r.error)throw r.error;return}
-  const a=jget('dd2-cm',[]);a.push({id:uid(),story_id:sid,name,avatar:av,body,chapter_no:chn||null,created_at:new Date().toISOString()});localStorage.setItem('dd2-cm',JSON.stringify(a));
+  const a=jget('dd2-cm',[]);a.push({id:uid(),story_id:sid,name,avatar:av,body,chapter_id:chid||null,para:isP?para:null,created_at:new Date().toISOString()});localStorage.setItem('dd2-cm',JSON.stringify(a));
+}
+async function pcLoad(sid,cid,i){
+  if(sb){const r=await sb.from('dd2_comments').select('*').eq('story_id',sid).eq('chapter_id',cid).eq('para',i).order('created_at',{ascending:true}).limit(100);return r.data||[]}
+  return jget('dd2-cm',[]).filter(c=>c.story_id===sid&&c.chapter_id===cid&&c.para===i);
+}
+async function pcCounts(sid,cid){
+  const m={};
+  try{
+    let rows;
+    if(sb){const r=await sb.from('dd2_comments').select('para').eq('story_id',sid).eq('chapter_id',cid).not('para','is',null).limit(1000);rows=r.data||[]}
+    else rows=jget('dd2-cm',[]).filter(c=>c.story_id===sid&&c.chapter_id===cid&&c.para!=null);
+    rows.forEach(r=>{m[r.para]=(m[r.para]||0)+1});
+  }catch{}
+  return m;
 }
 async function cmDel(id){
   if(sb){await sb.from('dd2_comments').delete().eq('id',id)}
   else localStorage.setItem('dd2-cm',JSON.stringify(jget('dd2-cm',[]).filter(c=>String(c.id)!==String(id))));
 }
 const CMDECO='<svg class="k k1" viewBox="0 0 100 90"><use href="#st-heart-pink"/></svg><svg class="k k2" viewBox="0 0 100 100"><use href="#st-star-blue"/></svg><svg class="k k3" viewBox="0 0 100 100"><use href="#st-star-blue"/></svg><svg class="k k4" viewBox="0 0 100 90"><use href="#st-heart-pink"/></svg>';
+function cmWhere(c){
+  if(c.chapter_id){const n=chaptersOf(c.story_id).findIndex(x=>x.id===c.chapter_id)+1;return n?` · chương ${n}${c.para!=null?' · đoạn '+(c.para+1):''}`:''}
+  return c.chapter_no?` · từ chương ${esc(c.chapter_no)}`:'';
+}
 function cmRender(){
   const el=$('#cmList');if(!el)return;
   const tb=$('#tabCm small');if(tb)tb.textContent=DT.cm.length||'';
-  el.innerHTML=DT.cm.length?DT.cm.map(c=>`<div class="cmt">${avHtml(c.avatar)}<div class="cb"><div class="nm"><b>${esc(c.name||'Ẩn danh')}</b>${canDel()?`<button data-cdel="${esc(c.id)}">Xóa</button>`:''}</div><div class="when">${esc(timeAgo(c.created_at))}${c.chapter_no?` · từ chương ${esc(c.chapter_no)}`:''}</div><div class="bub">${CMDECO}<div class="tx">${esc(c.body)}</div><button class="more" data-more hidden>Xem thêm ›</button></div></div></div>`).join(''):'<p class="emp">Chưa có bình luận nào, bạn viết điều đầu tiên nhé ✦</p>';
+  el.innerHTML=DT.cm.length?DT.cm.map(c=>`<div class="cmt">${avHtml(c.avatar)}<div class="cb"><div class="nm"><b>${esc(c.name||'Ẩn danh')}</b>${canDel()?`<button data-cdel="${esc(c.id)}">Xóa</button>`:''}</div><div class="when">${esc(timeAgo(c.created_at))}${cmWhere(c)}</div><div class="bub">${CMDECO}<div class="tx">${esc(c.body)}</div><button class="more" data-more hidden>Xem thêm ›</button>${c.para!=null?`<button class="gop" data-gopara="${esc(c.chapter_id)}" data-pi="${c.para}">Đến đoạn này ›</button>`:''}</div></div></div>`).join(''):'<p class="emp">Chưa có bình luận nào, bạn viết điều đầu tiên nhé ✦</p>';
   cmMeasure();
 }
 function cmMeasure(){$$('#cmList .bub:not(.open) .tx').forEach(t=>{t.parentNode.querySelector('.more').hidden=!(t.scrollHeight>t.clientHeight+2)})}
@@ -1083,7 +1162,6 @@ function showDetail(id){
     <div class="cmp" id="cmForm" hidden>
      <div class="avrow" id="avRow">${Object.keys(AVMAP).map(k=>`<button type="button" class="avb${DT.av==='p:'+k?' on':''}" data-av="p:${k}" aria-label="Avatar">${avHtml('p:'+k)}</button>`).join('')}<label class="avb up${goodImg(DT.av)?' on':''}" title="Tải ảnh của bạn">${goodImg(DT.av)?`<img src="${esc(DT.av)}" alt="">`:'+'}<input type="file" id="avUp" accept="image/*" hidden></label></div>
      <input id="cmName" maxlength="30" placeholder="tên của bạn" value="${esc(me.name||'')}" autocomplete="off">
-     <select id="cmCh"><option value="">Bình luận chung</option>${chs.map((c,i)=>`<option value="${i+1}">Chương ${i+1}</option>`).join('')}</select>
      <textarea id="cmBody" maxlength="600" placeholder="viết gì đó cho truyện này…"></textarea>
      <div class="cmact"><span class="cmmsg" id="cmMsg"></span><button id="cmSend">Gửi bình luận</button></div>
     </div>
@@ -1116,6 +1194,7 @@ $('#detail').addEventListener('click',async e=>{
   const chs=chaptersOf(DT.sid);
   if(b.dataset.tab){$$('#detail .tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('#detail .tpn').forEach(x=>x.hidden=x.dataset.p!==b.dataset.tab);if(b.dataset.tab==='cm')cmMeasure();return}
   if(b.dataset.cmopen!==undefined){const f=$('#cmForm');f.hidden=!f.hidden;b.textContent=f.hidden?'✎ Viết bình luận':'✕ Đóng';return}
+  if(b.dataset.gopara){R.jump=+b.dataset.pi;return openReader(DT.sid,b.dataset.gopara)}
   if(b.dataset.more!==undefined){const t=b.parentNode;t.classList.toggle('open');b.textContent=t.classList.contains('open')?'Thu gọn ‹':'Xem thêm ›';return}
   if(b.dataset.ch)return openReader(DT.sid,b.dataset.ch);
   if(b.dataset.d==='start'){if(!chs.length)return;const prog=jget('dd2-prog',{});return openReader(DT.sid,chs.length>1&&chs.some(c=>c.id===prog[DT.sid])?prog[DT.sid]:chs[0].id)}
@@ -1129,7 +1208,7 @@ $('#detail').addEventListener('click',async e=>{
     if(Date.now()-(+localStorage.getItem('dd2-lastcm')||0)<10000){msgEl.textContent='Chậm một chút nha, đợi vài giây rồi gửi tiếp';return}
     b.disabled=true;msgEl.textContent='';
     try{
-      await cmPost(DT.sid,name,DT.av,body,+$('#cmCh').value||null);
+      await cmPost(DT.sid,name,DT.av,body);
       localStorage.setItem('dd2-lastcm',Date.now());
       try{localStorage.setItem('dd2-me',JSON.stringify({name,avatar:DT.av}))}catch{}
       $('#cmBody').value='';$('#cmForm').hidden=true;$('[data-cmopen]').textContent='✎ Viết bình luận';await cmRefresh();
